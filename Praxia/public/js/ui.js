@@ -1,10 +1,10 @@
 export const PALETTE = [
-  { id: 'taupe', label: 'Taupe', color: '#C7B6A3' },
-  { id: 'arcilla', label: 'Arcilla', color: '#C99A9A' },
-  { id: 'salvia', label: 'Salvia', color: '#9AB69A' },
-  { id: 'bruma', label: 'Bruma', color: '#9AB4C4' },
-  { id: 'arena', label: 'Arena', color: '#D3B98C' },
-  { id: 'ciruela', label: 'Ciruela', color: '#B69BB8' }
+  { id: 'taupe', label: 'Terracota', color: '#C98B6B' },
+  { id: 'arcilla', label: 'Arcilla', color: '#D19A90' },
+  { id: 'salvia', label: 'Oliva', color: '#98A274' },
+  { id: 'bruma', label: 'Bruma', color: '#86AFC0' },
+  { id: 'arena', label: 'Arena', color: '#C6A058' },
+  { id: 'ciruela', label: 'Ciruela', color: '#A794B4' }
 ];
 
 export const PRIORITIES = [

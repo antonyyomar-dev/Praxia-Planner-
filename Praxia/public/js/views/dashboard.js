@@ -6,6 +6,59 @@ import {
 import { taskItemHtml, bindTaskActions, openTaskModal, quickAddBar, bindQuickAdd } from '../components.js';
 
 const DOW = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const PEBBLE_HUES = ['#C98B6B', '#98A274', '#86AFC0', '#A794B4', '#D19A90', '#C6A058'];
+
+function jarHtml(tasks, label) {
+  const shown = tasks.slice(0, 12);
+  const doneCount = shown.filter((t) => t.completed).length;
+  const catColor = new Map(store.categories.map((c) => [c.id, c.color]));
+  // Posiciones de abajo hacia arriba, dentro del frasco
+  const slots = [];
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      slots.push({ x: 64 + col * 31 + (row % 2 ? 7 : 0), y: 140 - row * 27 });
+    }
+  }
+  const pebbles = shown.map((t, i) => {
+    const { x, y } = slots[i];
+    const color = colorHex(catColor.get(t.category_id)) || PEBBLE_HUES[i % PEBBLE_HUES.length];
+    const tilt = (i % 3 - 1) * 14;
+    return `<g class="jar-pebble" transform="translate(${x} ${y}) rotate(${tilt})">
+      <ellipse rx="14" ry="10.5" fill="${t.completed ? color : '#E8DCC8'}"
+        stroke="${t.completed ? 'rgba(51,48,43,.12)' : 'rgba(51,48,43,.18)'}"
+        stroke-width="1" ${t.completed ? '' : 'stroke-dasharray="3 2"'} />
+      ${t.completed ? '<ellipse cx="-4" cy="-3.5" rx="4.5" ry="2.4" fill="rgba(255,255,255,.42)"/>' : ''}
+    </g>`;
+  }).join('');
+
+  return `<section class="card panel jar-card">
+    <div class="panel-head">
+      <h2 class="panel-title">Frasco del día</h2>
+      <span class="eyebrow">${esc(label)}</span>
+    </div>
+    <div class="jar-wrap">
+      <svg class="jar-svg" viewBox="0 0 220 176" role="img" aria-label="${doneCount} de ${shown.length} guijarros completados">
+        <defs>
+          <clipPath id="praxia-jar-clip">
+            <path d="M42 54 Q42 46 50 46 H170 Q178 46 178 54 V140 Q178 160 158 160 H62 Q42 160 42 140 Z"/>
+          </clipPath>
+        </defs>
+        <path d="M42 54 Q42 46 50 46 H170 Q178 46 178 54 V140 Q178 160 158 160 H62 Q42 160 42 140 Z"
+          fill="rgba(255,255,255,.58)"/>
+        <g clip-path="url(#praxia-jar-clip)">${pebbles}</g>
+        <path d="M42 54 Q42 46 50 46 H170 Q178 46 178 54 V140 Q178 160 158 160 H62 Q42 160 42 140 Z"
+          fill="none" stroke="rgba(51,48,43,.20)" stroke-width="1.5"/>
+        <path d="M54 62 V132" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"/>
+        <rect x="36" y="36" width="148" height="13" rx="6.5" fill="#E8DCC8" stroke="rgba(51,48,43,.14)" stroke-width="1"/>
+        <rect x="64" y="26" width="92" height="11" rx="5.5" fill="${doneCount && doneCount === shown.length ? '#98A274' : '#C98B6B'}"/>
+      </svg>
+    </div>
+    <div class="jar-caption">
+      <strong>${doneCount}/${shown.length}</strong>
+      <span>${shown.length ? (doneCount === shown.length ? 'Todas las piedras en su sitio' : 'Cada tarea añade su guijarro') : 'Añade una tarea para empezar'}</span>
+    </div>
+  </section>`;
+}
 
 export function renderDashboard(container, ctx) {
   const today = todayStr();
@@ -108,6 +161,8 @@ export function renderDashboard(container, ctx) {
       </section>
 
       <div>
+        ${jarHtml(todayTasks.length ? todayTasks : focus, todayTasks.length ? 'Programadas hoy' : 'Enfoque actual')}
+
         <section class="card panel">
           <div class="panel-head">
             <h2 class="panel-title">Progreso de proyectos</h2>
