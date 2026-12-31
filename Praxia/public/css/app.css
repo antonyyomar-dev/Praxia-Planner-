@@ -371,7 +371,6 @@
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
-  .nav-primary, .topbar-right .date-badge { display: none; }
   .mobile-menu-btn { display: inline-flex; }
   .mobile-drawer.open { display: block; }
   .subbar { flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }

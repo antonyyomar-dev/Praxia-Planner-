@@ -56,10 +56,11 @@ export const store = {
   },
   async toggleTask(task) {
     // Actualización optimista para respuesta inmediata
+    const completed = !task.completed;
     const target = this.tasks.find((t) => t.id === task.id);
-    if (target) target.completed = task.completed ? 0 : 1;
+    if (target) target.completed = completed ? 1 : 0;
     try {
-      await apiPatch(`/api/tasks/${task.id}`, { completed: !task.completed });
+      await apiPatch(`/api/tasks/${task.id}`, { completed });
       await this.refresh();
     } catch (err) {
       await this.refresh();

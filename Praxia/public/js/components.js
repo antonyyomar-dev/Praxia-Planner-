@@ -30,7 +30,9 @@ export function taskItemHtml(task, { showProject = true, showDate = true } = {})
 }
 
 export function bindTaskActions(container, { onChanged } = {}) {
-  container.addEventListener('click', async (e) => {
+  // Un solo manejador por contenedor: las vistas se vuelven a pintar sobre el mismo nodo
+  container.removeEventListener('click', container.taskHandler);
+  container.taskHandler = async (e) => {
     const toggle = e.target.closest('[data-task-toggle]');
     if (toggle) {
       const id = Number(toggle.dataset.taskToggle);
@@ -39,7 +41,7 @@ export function bindTaskActions(container, { onChanged } = {}) {
       toggle.disabled = true;
       try {
         await store.toggleTask(task);
-        toast(task.completed ? 'Tarea marcada como pendiente.' : '¡Tarea completada!');
+        toast(task.completed ? '¡Tarea completada!' : 'Tarea marcada como pendiente.');
         onChanged?.();
       } catch (err) {
         toast(err.message, 'error');
@@ -69,7 +71,8 @@ export function bindTaskActions(container, { onChanged } = {}) {
         }
       });
     }
-  });
+  };
+  container.addEventListener('click', container.taskHandler);
 }
 
 export function openTaskModal(task = null, { defaultDate = '', defaultProjectId = '', defaultCategoryId = '', onSaved } = {}) {

@@ -1,6 +1,6 @@
 import { apiGet, apiPost } from './api.js';
 import { store } from './store.js';
-import { esc, icon, initials, closeModal, toast, todayStr, formatDate } from './ui.js';
+import { esc, icon, initials, closeModal, toast, todayStr, formatDate, openModal, dueLabel, isLate } from './ui.js';
 import { renderAuth } from './auth-view.js';
 import { openTaskModal } from './components.js';
 import { renderDashboard } from './views/dashboard.js';
@@ -92,11 +92,14 @@ function closeProfileMenu() {
   if (!menuOpen) return;
   menuOpen = false;
   appRoot.querySelector('.dropdown')?.remove();
+  appRoot.querySelector('[data-bell]')?.setAttribute('aria-expanded', 'false');
   appRoot.querySelector('[data-avatar-btn]')?.setAttribute('aria-expanded', 'false');
 }
 
 function toggleProfileMenu(anchor) {
-  if (menuOpen) { closeProfileMenu(); return; }
+  const wasOpen = anchor.getAttribute('aria-expanded') === 'true';
+  closeProfileMenu();
+  if (wasOpen) return;
   menuOpen = true;
   anchor.setAttribute('aria-expanded', 'true');
   const wrap = anchor.closest('.profile-menu-wrap');
@@ -118,12 +121,82 @@ function toggleProfileMenu(anchor) {
   });
 }
 
+const currentTheme = () => document.documentElement.dataset.theme || 'light';
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('praxia.theme', theme); } catch { /* sin almacenamiento */ }
+}
+
+function paintThemeButton(btn) {
+  const dark = currentTheme() === 'dark';
+  btn.innerHTML = icon(dark ? 'sun' : 'moon', 18);
+  btn.title = dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+  btn.setAttribute('aria-label', btn.title);
+}
+
+const dueTasks = () => store.tasks.filter((t) => !t.completed && t.due_date && t.due_date <= todayStr());
+const editTask = (id) => {
+  const task = store.tasks.find((t) => t.id === Number(id));
+  if (task) openTaskModal(task, { onSaved: () => renderApp(parseHash()) });
+};
+const resultHtml = (t) => `<button type="button" data-open-task="${t.id}"><span>${esc(t.title)}</span><small>${esc(dueLabel(t))}${t.completed ? ' · Completada' : isLate(t) ? ' · Vencida' : ''}</small></button>`;
+
+function toggleNotifications(anchor) {
+  const wasOpen = anchor.getAttribute('aria-expanded') === 'true';
+  closeProfileMenu();
+  if (wasOpen) return;
+  menuOpen = true;
+  anchor.setAttribute('aria-expanded', 'true');
+  const list = dueTasks();
+  anchor.parentElement.insertAdjacentHTML('beforeend', `<div class="dropdown dropdown-wide">
+    <div class="dropdown-head"><strong>Notificaciones</strong><span>Tareas para hoy y vencidas</span></div>
+    <div class="result-list">${list.length ? list.map(resultHtml).join('') : '<p class="result-empty">No tienes nada pendiente para hoy.</p>'}</div>
+  </div>`);
+  anchor.parentElement.querySelectorAll('[data-open-task]').forEach((b) => b.addEventListener('click', () => {
+    closeProfileMenu();
+    editTask(b.dataset.openTask);
+  }));
+}
+
+function openSearch() {
+  if (!store.user) return;
+  closeProfileMenu();
+  openModal({
+    title: 'Buscar tareas',
+    body: `<input class="input" data-q placeholder="Escribe un título o descripción…" aria-label="Buscar"><div class="result-list" data-results></div>`,
+    mount(modal, close) {
+      const input = modal.querySelector('[data-q]');
+      const box = modal.querySelector('[data-results]');
+      const paint = () => {
+        const q = input.value.trim().toLowerCase();
+        const list = store.tasks.filter((t) => `${t.title} ${t.description || ''}`.toLowerCase().includes(q)).slice(0, 8);
+        box.innerHTML = list.length ? list.map(resultHtml).join('') : '<p class="result-empty">Sin resultados.</p>';
+      };
+      input.addEventListener('input', paint);
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-open-task]');
+        if (b) { close(); editTask(b.dataset.openTask); }
+      });
+      paint();
+      input.focus();
+    }
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openSearch();
+  }
+});
+
 function subbarHtml(view, route) {
   const today = todayStr();
   const pending = store.tasks.filter((t) => !t.completed).length;
   const done = store.tasks.filter((t) => t.completed).length;
   let chips = '';
-  let right = '';
+  const right = `<span class="subbar-date">${esc(formatDate(today, { weekday: 'short', day: 'numeric', month: 'long' }))}</span>`;
 
   if (view === 'hoy') {
     chips = `<div class="nav-sub">
@@ -131,7 +204,6 @@ function subbarHtml(view, route) {
       <button type="button" class="tab" data-sub="tasks-pending">Pendientes</button>
       <button type="button" class="tab" data-sub="calendar">Agenda</button>
     </div>`;
-    right = `<span class="pill"><span class="dot"></span> ${pending} pendientes</span>`;
   } else if (view === 'tasks') {
     const status = getTaskStatusFilter();
     chips = `<div class="nav-sub">
@@ -139,13 +211,11 @@ function subbarHtml(view, route) {
       <button type="button" class="tab ${status === 'completadas' ? 'active' : ''}" data-sub="status-completadas">Finalizadas</button>
       <button type="button" class="tab ${status === 'todas' ? 'active' : ''}" data-sub="status-todas">Todas</button>
     </div>`;
-    right = `<span class="pill"><span class="dot"></span> ${pending} por hacer · ${done} hechas</span>`;
   } else if (view === 'calendar') {
     chips = `<div class="nav-sub">
       <button type="button" class="tab" data-sub="cal-today">Hoy</button>
       <button type="button" class="tab" data-sub="cal-add">+ Actividad</button>
     </div>`;
-    right = `<span class="pill color-bruma" style="color:var(--bruma)">${esc(formatDate(today, { weekday: 'short', day: 'numeric', month: 'long' }))}</span>`;
   } else if (view === 'projects') {
     const pf = getProjectFilter();
     chips = `<div class="nav-sub">
@@ -153,19 +223,16 @@ function subbarHtml(view, route) {
       <button type="button" class="tab ${pf === 'activos' ? 'active' : ''}" data-sub="prj-activos">Activos</button>
       <button type="button" class="tab" data-sub="prj-add">+ Proyecto</button>
     </div>`;
-    right = `<span class="pill">${store.projects.length} proyectos</span>`;
   } else if (view === 'categories') {
     chips = `<div class="nav-sub">
       <button type="button" class="tab active" data-sub="cat-all">Todas</button>
       <button type="button" class="tab" data-sub="cat-add">+ Categoría</button>
     </div>`;
-    right = `<span class="pill">${store.categories.length} categorías</span>`;
   } else {
     chips = `<div class="nav-sub">
       <button type="button" class="tab" data-sub="profile-name">Datos personales</button>
       <button type="button" class="tab" data-sub="profile-pwd">Seguridad</button>
     </div>`;
-    right = `<span class="pill status-active"><span class="dot"></span> Espacio privado</span>`;
   }
 
   return `<div class="subbar"><div class="subbar-left">${chips}</div><div class="subbar-right">${right}</div></div>`;
@@ -181,17 +248,21 @@ function renderApp(route) {
     <header class="topbar">
       <div class="topbar-left">
         <button type="button" class="btn btn-icon btn-ghost mobile-menu-btn" data-drawer-toggle aria-label="Abrir menú">${icon('menu', 20)}</button>
-        <a href="#/hoy" class="brand-lockup" style="margin-right:18px">
+        <a href="#/hoy" class="brand-lockup">
           <img class="brand-logo" src="/assets/logo-emblem.png" alt="Praxia">
           <span class="brand-name">Praxia</span>
         </a>
-        <nav class="nav-primary" aria-label="Navegación principal">
-          ${NAV.map((n) => `<button type="button" class="tab ${view === n.id ? 'active' : ''}" data-nav="${n.id}">${n.label}</button>`).join('')}
-        </nav>
       </div>
+      <nav class="nav-primary nav-pill" aria-label="Navegación principal">
+        ${NAV.map((n) => `<button type="button" class="tab ${view === n.id ? 'active' : ''}" data-nav="${n.id}">${icon(n.icon, 15)} ${n.label}</button>`).join('')}
+      </nav>
       <div class="topbar-right">
-        <span class="date-badge">${esc(new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()))}</span>
-        <button type="button" class="btn btn-primary btn-sm" data-quick-new>${icon('plus', 15)} Nueva tarea</button>
+        <button type="button" class="icon-btn" data-search aria-label="Buscar tareas" title="Buscar (Ctrl+K)">${icon('search', 18)}</button>
+        <button type="button" class="icon-btn" data-quick-new aria-label="Nueva tarea" title="Nueva tarea">${icon('plus', 19)}</button>
+        <div class="profile-menu-wrap">
+          <button type="button" class="icon-btn" data-bell aria-label="Notificaciones" title="Notificaciones" aria-expanded="false">${icon('bell', 18)}${dueTasks().length ? '<span class="bell-dot"></span>' : ''}</button>
+        </div>
+        <button type="button" class="icon-btn" data-theme-toggle></button>
         <div class="profile-menu-wrap">
           <button type="button" class="avatar-btn" data-avatar-btn aria-label="Menú de perfil" aria-expanded="false">${esc(initials(store.user.name))}</button>
         </div>
@@ -232,6 +303,18 @@ function renderApp(route) {
   appRoot.querySelector('[data-avatar-btn]').addEventListener('click', (e) => {
     e.stopPropagation();
     toggleProfileMenu(e.currentTarget);
+  });
+
+  appRoot.querySelector('[data-search]').addEventListener('click', openSearch);
+  appRoot.querySelector('[data-bell]').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleNotifications(e.currentTarget);
+  });
+  const themeBtn = appRoot.querySelector('[data-theme-toggle]');
+  paintThemeButton(themeBtn);
+  themeBtn.addEventListener('click', () => {
+    setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    paintThemeButton(themeBtn);
   });
 
   appRoot.querySelector('[data-quick-new]').addEventListener('click', () => {
