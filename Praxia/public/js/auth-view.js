@@ -3,7 +3,10 @@ import { esc, icon, withLoading, showFieldError } from './ui.js';
 
 const brandPanel = (heading, copy) => `
   <aside class="auth-brand">
-    <img class="auth-full-logo" src="/assets/logo-full.png" alt="Praxia Planner">
+    <div class="auth-logo">
+      <img src="/assets/logo-emblem.png" alt="">
+      <div><strong>Praxia</strong><span>Planner</span></div>
+    </div>
     <div class="auth-brand-copy">
       <h1>${heading}</h1>
       <p>${copy}</p>

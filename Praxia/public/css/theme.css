@@ -69,3 +69,9 @@
 [data-theme="dark"] .jar-svg :is(rect[fill="#E8DCC8"], ellipse[fill="#E8DCC8"]) { fill: #4A423D; }
 [data-theme="dark"] .auth-brand { background: linear-gradient(155deg, #2E2724, #1D1918); }
 [data-theme="dark"] .auth-panel { background: var(--bg-frame); }
+
+/* Logotipo del acceso: texto real para que contraste en ambos temas */
+.auth-logo { display: flex; align-items: center; gap: 16px; position: relative; z-index: 1; }
+.auth-logo img { width: clamp(72px, 7vw, 96px); height: auto; filter: drop-shadow(0 8px 20px rgba(154, 107, 34, 0.25)); }
+.auth-logo strong { display: block; font-size: clamp(40px, 4.2vw, 58px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: var(--text); }
+.auth-logo span { display: block; margin-top: 6px; font-size: 16px; font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase; color: var(--gold-ink); }
